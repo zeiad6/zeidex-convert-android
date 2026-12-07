@@ -12,8 +12,11 @@ android {
         applicationId = "com.zeidex.convert"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "1.3.0"
+        // One source for the version: gradle.properties. BuildConfig.VERSION_NAME and
+        // BuildConfig.VERSION_CODE are generated from these values, so the About row in
+        // Settings, the update manifest check and the APK metadata cannot drift apart.
+        versionCode = (project.findProperty("zeidex.versionCode") as String).toInt()
+        versionName = project.findProperty("zeidex.versionName") as String
 
         vectorDrawables {
             useSupportLibrary = true
@@ -22,8 +25,11 @@ android {
 
     signingConfigs {
         create("release") {
+            // No default password belongs in source control. A release build either receives
+            // KEYSTORE_PATH/KEYSTORE_PASSWORD/KEY_ALIAS from the environment (CI secrets) or
+            // it stays unsigned and the guard below refuses to package it.
             val keystorePath = System.getenv("KEYSTORE_PATH") ?: project.findProperty("KEYSTORE_PATH") as? String
-            val keystorePassword = System.getenv("KEYSTORE_PASSWORD") ?: project.findProperty("KEYSTORE_PASSWORD") as? String ?: "zeidex_keystore_pass_2026"
+            val keystorePassword = System.getenv("KEYSTORE_PASSWORD") ?: project.findProperty("KEYSTORE_PASSWORD") as? String
             val keyAlias = System.getenv("KEY_ALIAS") ?: project.findProperty("KEY_ALIAS") as? String ?: "zeidex"
             val keyPassword = System.getenv("KEY_PASSWORD") ?: project.findProperty("KEY_PASSWORD") as? String ?: keystorePassword
 
@@ -45,7 +51,7 @@ android {
                 }
             }
 
-            if (candidateFile != null) {
+            if (candidateFile != null && !keystorePassword.isNullOrBlank()) {
                 storeFile = candidateFile
                 storePassword = keystorePassword
                 this.keyAlias = keyAlias
@@ -81,6 +87,20 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+
+    // A release must never be packaged unsigned: it cannot be installed, and one signed with a
+    // fresh key cannot upgrade an existing install. Fail before the build spends minutes on it.
+    tasks.whenTaskAdded {
+        if (name == "assembleRelease" || name == "bundleRelease" || name == "packageRelease") {
+            doFirst {
+                val cfg = signingConfigs.getByName("release")
+                check(cfg.storeFile?.exists() == true) {
+                    "Refusing to package a release without the official keystore. Set " +
+                        "KEYSTORE_PATH and KEYSTORE_PASSWORD (repository secrets); never commit one."
+                }
+            }
         }
     }
 }

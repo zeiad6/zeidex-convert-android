@@ -1,5 +1,6 @@
 package com.zeidex.convert.engine
 
+import android.annotation.SuppressLint
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -355,6 +356,10 @@ object PdfWriter {
         typeface = Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL)
     }
 
+    // `setBreakStrategy` is annotated with the LineBreaker constants, but LineBreaker only exists
+    // from API 29 while this call is valid from 23 and minSdk is 26. Both classes define the same
+    // three ints, so the Layout constants are the correct, loadable names here.
+    @SuppressLint("WrongConstant")
     private fun layoutOf(
         text: String,
         prototype: TextPaint,

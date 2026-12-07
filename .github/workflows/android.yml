@@ -5,9 +5,23 @@ on:
     branches: [ "main" ]
   pull_request:
     branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
+  wrapper:
+    name: Gradle wrapper
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # A wrapper whose jar is missing or whose script points at a machine-local Gradle path
+      # builds on one developer's phone and nowhere else. This job rejects that.
+      - uses: gradle/actions/wrapper-validation@v4
+
   build:
+    name: Build and test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,18 +33,37 @@ jobs:
           distribution: 'temurin'
           cache: gradle
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon
+        run: ./gradlew testDebugUnitTest --no-daemon --stacktrace
 
-      - name: Build with Gradle
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Android lint
+        run: ./gradlew lintDebug --no-daemon --stacktrace
 
-      - name: Upload Debug APK
+      - name: Build debug APK
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Verify the APK exists and reports the expected version
+        run: |
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          test -f "$APK"
+          # AAPT2 reads the manifest the build actually produced, not the one in source.
+          AAPT="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -n 1)"
+          "$AAPT" dump badging "$APK" | grep -E "^package: name='com.zeidex.convert'"
+
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
-        continue-on-error: true
         with:
           name: zeidex-convert-android-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint-report
+          path: app/build/reports/lint-results-debug.html
+          if-no-files-found: warn

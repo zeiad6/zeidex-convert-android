@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.zeidex.convert.BuildConfig
 import com.zeidex.convert.R
 import com.zeidex.convert.ui.theme.SuccessGreen
 import com.zeidex.convert.ui.theme.ZeidexOrange
@@ -107,7 +108,7 @@ fun SettingsScreen(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "v1.1.0 (Self-Contained Edition)",
+                            text = stringResource(R.string.version_line, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
